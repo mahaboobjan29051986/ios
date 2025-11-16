@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkout — Apta Cosmetics</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+body{font-family:Inter,Arial,sans-serif;background:#fdf2f8;margin:0;padding:20px}
+.container{max-width:520px;margin:30px auto;background:#fff;padding:22px;border-radius:12px;box-shadow:0 6px 24px rgba(11,15,30,0.06)}
+h2{color:#DB2777;text-align:center}
+#details{background:#fff0f6;padding:14px;border-radius:10px;margin-bottom:18px}
+.btn{display:block;width:100%;padding:12px;border-radius:10px;border:none;font-weight:700;cursor:pointer;margin-bottom:12px;color:#fff}
+#payR{background:#DB2777}
+#gpay{background:#4285F4}
+#ppay{background:#5a31f4}
+.product-img{width:120px;height:auto;border-radius:10px;margin-right:12px;vertical-align:middle}
+.item-row{display:flex;align-items:center}
+.note{font-size:13px;color:#6b7280;margin-top:8px}
+.small{font-size:13px;color:#6b7280;margin-top:6px}
+</style>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+<div class="container">
+  <h2>Checkout</h2>
+  <div id="details">Loading order...</div>
+
+  <button id="payR" class="btn">💳 Pay with Razorpay</button>
+  <button id="gpay" class="btn">🟦 Google Pay (UPI)</button>
+  <button id="ppay" class="btn">🟪 PhonePe (UPI)</button>
+
+  <div class="note">GPay / PhonePe require LIVE Razorpay key. On iPhone, UPI Collect is used.</div>
+</div>
+
+<script>
+let cart = [];
+try{ cart = JSON.parse(localStorage.getItem('cart') || '[]'); } catch(e){ cart = []; }
+
+const item = (cart.length? cart[cart.length-1] : {id:'foundation', title:'Maliao Liquid Foundation', price:399, qty:1, shade:'01 White Ivory'});
+
+document.getElementById('details').innerHTML = `
+  <div class="item-row">
+    <img src="pic1.jpeg" alt="product" class="product-img">
+    <div>
+      <div><strong>${item.title}</strong></div>
+      <div>Shade: <b>${item.shade}</b></div>
+      <div>Qty: <b>${item.qty}</b></div>
+      <div style="margin-top:6px;font-size:18px;color:#DB2777"><strong>₹${item.price * item.qty}</strong></div>
+    </div>
+  </div>`;
+
+function genOrderId(){ return 'order_' + Math.random().toString(36).slice(2,11); }
+const clientOrderId = genOrderId();
+
+function postVerify(payload, goto){
+  console.log(payload);
+  if(goto) window.location = goto;
+}
+
+function startRazor(){
+  var options = {
+      "key": "rzp_test_Rfuy2dowD0BKFD",
+      "amount": item.price * item.qty * 100,
+      "currency": "INR",
+      "name": "Apta Cosmetics",
+      "description": clientOrderId,
+      "handler": function (res){
+        postVerify({razorpay_payment_id: res.razorpay_payment_id}, 'success.html');
+      }
+  };
+  var rzp = new Razorpay(options);
+  rzp.open();
+}
+document.getElementById('payR').onclick = startRazor;
+
+// Detect iOS
+function isIOS() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+function payUPI(appPackage){
+
+  if (isIOS()) {
+      var upiID = prompt("Enter your UPI ID (example: yourname@upi)");
+
+      if(!upiID) return alert("UPI ID required!");
+
+      var options = {
+          "key": "rzp_test_Rfuy2dowD0BKFD",
+          "amount": item.price * item.qty * 100,
+          "currency": "INR",
+          "name": "Apta Cosmetics",
+          "description": clientOrderId,
+          "method": { upi: true },
+          "upi": { vpa: upiID },
+          "handler": function (response){
+              postVerify(response,'success.html');
+          }
+      };
+      var rzp = new Razorpay(options);
+      rzp.open();
+      return;
+  }
+
+  var options = {
+    "key": "rzp_test_Rfuy2dowD0BKFD",
+    "amount": item.price * item.qty * 100,
+    "currency": "INR",
+    "name": "Apta Cosmetics",
+    "description": clientOrderId,
+    "method": { upi: true },
+    "upi": { mode:"intent", apps:[appPackage] },
+    "handler": function (response){
+      postVerify(response,'success.html');
+    }
+  };
+  var rzp = new Razorpay(options);
+  rzp.open();
+}
+
+document.getElementById('gpay').onclick = function(){ payUPI("com.google.android.apps.nbu.paisa.user"); };
+document.getElementById('ppay').onclick = function(){ payUPI("com.phonepe.app"); };
+</script>
+</body>
+</html>
